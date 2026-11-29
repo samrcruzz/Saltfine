@@ -50,6 +50,9 @@ Saltfine/
 
 ## Quickstart
 
+> **New laptop?** Follow [SETUP.md](SETUP.md): every step from installing Git/Node/Python/PostgreSQL to a
+> working website and model, with fixes for common errors (in Filipino).
+
 ### Run the website with one command
 From the **main folder** (`Saltfine`, not `backend` or `frontend`):
 ```bash
