@@ -191,7 +191,13 @@ sinasabi nito kung bakit (tingnan ang Bahagi 10).
 Buksan sa browser: **http://localhost:5173**
 (gamitin ang `localhost`, **hindi** `127.0.0.1`, para gumana ang sign-in).
 
-**Sign in:**
+**Hindi na kailangang mag-sign in** para sa main dashboard: Live Result, Lab & Image Analysis, Salt Records, Reports,
+pag-upload ng litrato at pag-trigger ng cycle.
+
+**Dev Dashboard** (training, dataset, model versions, settings, accounts): i-type ang
+**http://localhost:5173/#/dev** (walang link papunta rito sa main dashboard), tapos mag-sign in gamit ang `dev` account.
+
+**Mga account:**
 - Ang `sam` (dev) at `ana` (viewer) ay kusang nagagawa sa unang takbo, gamit ang **parehong password** gaya sa main laptop.
 - Kung gusto mo ng bagong account o palitan ang password, magbukas ng **pangalawang** PowerShell window:
 
@@ -205,12 +211,21 @@ npm run users -- add <pangalan> --role dev
 npm run users -- passwd sam
 ```
 
-(Min. 8 characters ang password. `viewer` = tingin lang sa Live Result / Records / Reports; `dev` = lahat,
-kasama ang Lab & Image Analysis at pag-upload.)
+(Min. 8 characters ang password. `viewer` = kapareho lang ng walang sign-in (buong main dashboard); `dev` = lahat
+iyon, plus ang Dev Dashboard at pag-delete ng records. Puwede ring mag-manage ng account sa Dev Dashboard →
+**Settings**.)
+
+> ⚠️ **Kahit sinong makaka-access sa server** ay puwedeng mag-upload, mag-trigger ng cycle, makakita ng mga litrato
+> at magdagdag ng record (pati ng sariling mga value) nang walang sign-in. Gamitin lang sa network na pinagkakatiwalaan.
+>
+> ⚠️ Sa Dev Dashboard, **walang confirmation** ang **Promote**, **Clear Uploads** at **Clear Test Records**. Kapag
+> walang comparison result ang isang training run, pinipilit ng Promote na palitan nito ang live model. Binubura ng
+> Clear Uploads ang **lahat** ng na-upload na file, pati ang mga litratong makikita sa mga naka-save na record.
+> Huwag munang pindutin habang nagte-test.
 
 **Para itigil:** pindutin ang `Ctrl+C` isang beses sa window ng `npm run dev`.
 
-✅ **Tapos na ang setup.** Subukan: mag-sign in bilang `sam`, pumunta sa **Lab & Image Analysis**, mag-upload ng
+✅ **Tapos na ang setup.** Subukan (hindi kailangang mag-sign in): pumunta sa **Lab & Image Analysis**, mag-upload ng
 litrato mula sa `dataset\test\jpg\`, at tingnan kung lalabas ang grade at ang naka-highlight na litrato.
 
 ---
@@ -228,7 +243,8 @@ npm run dev
 
 Tapos buksan ang http://localhost:5173. `Ctrl+C` para itigil.
 
-- **Pag-upload ng litrato:** Lab & Image Analysis page (kailangan ng `dev` account).
+- **Pag-upload ng litrato:** Lab & Image Analysis page (hindi kailangang mag-sign in).
+- **Dev Dashboard:** http://localhost:5173/#/dev (kailangan ng `dev` account).
 - **Camera / "Trigger cycle":** ilagay ang mga litrato sa `backend\camera_inbox\`; ang pinakaluma ang ina-analyze
   sa bawat cycle.
 - **Kung may bagong code sa GitHub** (hal. may in-push ka mula sa laptop mo):
@@ -319,7 +335,7 @@ Kumpletong paliwanag: [`ml_service/FINETUNE.md`](ml_service/FINETUNE.md) (doon, 
 | `PostgreSQL not connected: nothing is listening on port 5432` | Hindi tumatakbo ang PostgreSQL: Start menu → `services.msc` → hanapin ang **postgresql-x64-18** → **Start** |
 | `Port 5000 (o 5173) is already in use` | May isa pang window na nagpapatakbo ng website. Isara iyon (`Ctrl+C`) at `npm run dev` ulit. Kung wala kang makitang window, i-restart ang laptop. |
 | `The website is already running` | Buksan lang ang http://localhost:5173 |
-| Hindi maka-sign in / laging na-sign out | Gamitin ang `http://localhost:5173` (hindi `127.0.0.1`). Siguraduhing may `AUTH_SECRET` sa `backend\.env`. Tamang password? Palitan gamit ang `npm run users -- passwd <pangalan>` (step 7). |
+| Hindi maka-sign in sa Dev Dashboard / laging na-sign out | Gamitin ang `http://localhost:5173` (hindi `127.0.0.1`). Siguraduhing may `AUTH_SECRET` sa `backend\.env`. Tamang password? Palitan gamit ang `npm run users -- passwd <pangalan>` (step 7). |
 | Nag-e-error ang upload / "python ... failed" | Patakbuhin ang test ng model sa step 6 para makita ang totoong error |
 | `No module named ...` | Hindi natapos ang install sa step 6. Patakbuhin ulit ang `pip install -r ml_service\requirements.txt` |
 | `OSError: [Errno 2] No such file or directory: ...\torch\include\...` + "Long Path support" | Masyadong mahaba ang folder path. Ilipat ang `Saltfine` folder sa `C:\Users\<pangalan>\Saltfine` (step 2), burahin ang `ml_service\.venv`, at ulitin ang step 6. |

@@ -77,13 +77,31 @@ npm run dev
 ```
 *API runs on **http://localhost:5000** (auto-connects to PostgreSQL on port 5432 or uses in-memory store).*
 
-#### Sign-in accounts
-The dashboard asks for a sign-in. There are two roles:
+#### Who can do what
+The main dashboard opens without a sign-in. Only the **Dev Dashboard** and deleting records need a `dev` account.
 
-| Role | Can do |
-|------|--------|
-| `viewer` | See Live Result, Salt Records and Reports (and export reports) |
-| `dev` | Everything a viewer can, plus Lab & Image Analysis, uploading photos and triggering sorting cycles |
+| Who | Can do |
+|-----|--------|
+| Anyone, no sign-in (a signed-in `viewer` account gets the same) | Live Result, Lab & Image Analysis, Salt Records and Reports (including exports), uploading photos and triggering sorting cycles |
+| `dev` account | Everything above, plus the Dev Dashboard and deleting or clearing records through the API |
+
+**Dev Dashboard:** open `http://localhost:5173/#/dev` and sign in with a `dev` account (type the address; the main
+dashboard has no link to it). It has five pages:
+
+| Page | What it is for |
+|------|----------------|
+| Diagnostics | Python/GPU, model file, database and upload status; clear uploads and test records |
+| Training | Fine-tune, train from scratch, export ONNX, job output |
+| Dataset | Rebuild labels, augment, rebuild the train/val split, open the review page |
+| Versions | Promote a training run or restore an earlier model |
+| Settings | Grading threshold and detection settings, default batch mass, user accounts |
+
+> ⚠️ **Anyone who can reach the server** can upload photos, trigger cycles, view images and add records without
+> signing in. `POST /api/records` saves the values it is sent, so run the website only on a network you trust.
+>
+> ⚠️ **Promote**, **Clear Uploads** and **Clear Test Records** do not ask for confirmation. Promoting a run that has
+> no comparison result forces it to replace the live model. Clear Uploads deletes every uploaded file, including
+> the photos that saved records show.
 
 Accounts are stored in `backend/data/users.json` (git-ignored, passwords hashed). On a fresh clone that file is
 created on first start from `backend/seed/users.json`, so these accounts already exist:
@@ -94,10 +112,10 @@ created on first start from `backend/seed/users.json`, so these accounts already
 | `ana` | `viewer` |
 
 Ask the project owner for their passwords, and change them with `npm run users -- passwd <name>` after setup.
-Changes made with the CLI only touch `data/users.json`; to change the pre-existing accounts for everyone, copy it
+Account changes only touch `data/users.json`; to change the pre-existing accounts for everyone, copy it
 over `backend/seed/users.json` and commit.
 
-Manage accounts from `backend/`:
+Manage accounts in the Dev Dashboard (Settings page) or from `backend/`:
 ```bash
 npm run users -- add sam --role dev        # asks for the password (min. 8 characters)
 npm run users -- add ana --role viewer
@@ -109,13 +127,15 @@ npm run users -- remove ana
 Set `AUTH_SECRET` in `backend/.env` (see `.env.example`) so people stay signed in across server restarts.
 Open the dashboard at `http://localhost:5173` (not `127.0.0.1`), the same host name as the API, so the sign-in cookie is sent.
 The dashboard talks to `VITE_API_BASE_URL` (default `http://localhost:5000`). Demo mode (`VITE_DEMO_MODE=true` in
-`frontend/.env`) runs without a backend on simulated data instead, so there is no sign-in either; it is off by
+`frontend/.env`) runs the main dashboard without a backend on simulated data instead; it is off by
 default and everything it shows is labelled DEMO. The backend's `SEED_DEMO_DATA=true` likewise pre-fills the
 in-memory store with simulated records marked DEMO (off by default).
 
 #### Measured values only
 Every grade, impurity percentage, count and timing in a record comes from `ml_service/predict.py` running the
-YOLOv8 model on the photo; the batch mass is what the operator enters (default 100 g). If the model cannot run
+YOLOv8 model on the photo; the batch mass is what the operator enters (default 100 g, changeable in the Dev
+Dashboard). The 0.20% grading threshold can also be changed there, but the grade ranges shown on screen and in the
+table above do not follow it, so keep it at 0.20% unless the standard itself changes. If the model cannot run
 (missing weights or Python packages) or finds nothing to grade, the upload or cycle fails with an error and no
 record is saved. Run `ml_service/.venv/Scripts/python ml_service/predict.py <photo>` to check the model directly.
 
