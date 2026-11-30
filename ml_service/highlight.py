@@ -2,7 +2,7 @@
 SALTURE - YOLOv8 impurity highlighter
 
 Runs the trained YOLOv8 detector on salt photos and draws the result with OpenCV:
-  - salt crystals  -> GREEN
+  - salt crystals  -> counted and measured, but NOT drawn (green boxes commented out)
   - impurities     -> RED
 
 Counts and areas come straight from the Ultralytics result (box coordinates in
@@ -99,13 +99,20 @@ def highlight(image: np.ndarray, model, conf: float = 0.25, imgsz: int = 1280, l
     if len(xyxy):
         thickness = max(1, round(min(image.shape[:2]) / 400))
         corners = [((int(x1), int(y1)), (int(x2), int(y2))) for x1, y1, x2, y2 in xyxy]
-        # translucent fill, then a solid outline, in the class colour
+        # Only impurities are labeled on the photo. Salt crystals are still counted and
+        # measured above (the grade needs their area), but their green boxes are not drawn.
+        impurity_corners = [pc for pc, imp in zip(corners, impurity_mask) if imp]
+        # translucent fill, then a solid outline, in red
         overlay = scene.copy()
-        for (p1, p2), imp in zip(corners, impurity_mask):
-            cv2.rectangle(overlay, p1, p2, PALETTE[int(imp)], -1)
+        # for (p1, p2), imp in zip(corners, impurity_mask):
+        #     cv2.rectangle(overlay, p1, p2, PALETTE[int(imp)], -1)
+        for p1, p2 in impurity_corners:
+            cv2.rectangle(overlay, p1, p2, RED, -1)
         cv2.addWeighted(overlay, FILL_OPACITY, scene, 1 - FILL_OPACITY, 0, dst=scene)
-        for (p1, p2), imp in zip(corners, impurity_mask):
-            cv2.rectangle(scene, p1, p2, PALETTE[int(imp)], thickness)
+        # for (p1, p2), imp in zip(corners, impurity_mask):
+        #     cv2.rectangle(scene, p1, p2, PALETTE[int(imp)], thickness)
+        for p1, p2 in impurity_corners:
+            cv2.rectangle(scene, p1, p2, RED, thickness)
         # Impurities are tiny specks: ring each one so it stands out at a glance.
         for x1, y1, x2, y2 in xyxy[impurity_mask]:
             center = (int((x1 + x2) / 2), int((y1 + y2) / 2))
@@ -113,6 +120,8 @@ def highlight(image: np.ndarray, model, conf: float = 0.25, imgsz: int = 1280, l
             cv2.circle(scene, center, radius, RED, thickness + 1, cv2.LINE_AA)
         if labels:
             for (p1, _), c, p, imp in zip(corners, class_ids, confidences, impurity_mask):
+                if not imp:  # salt-crystal text labels are switched off: impurities only
+                    continue
                 text = f"{names[int(c)]} {p:.2f}"
                 (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.4, 1)
                 top = max(0, p1[1] - th - 6)
@@ -137,7 +146,7 @@ def _draw_legend(res: HighlightResult) -> None:
     scale = max(0.5, min(img.shape[:2]) / 1000)
     pad, sw = int(10 * scale), int(18 * scale)
     lines = [
-        (f"Salt: {res.salt_count}", GREEN),
+        # (f"Salt: {res.salt_count}", GREEN),
         (f"Impurities: {res.impurity_count}  ({res.impurity_area_pct:.2f}% area)", RED),
     ]
     font, th = cv2.FONT_HERSHEY_SIMPLEX, max(1, int(2 * scale))

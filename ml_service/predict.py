@@ -48,7 +48,7 @@ def analyze_with_yolo(
     max_det: int = 3000,
     threshold_pct: float = FOOD_GRADE_MAX_IMPURITY_PCT,
 ) -> dict:
-    """YOLOv8 detection + red/green highlight. Raises AnalysisError when it cannot grade the photo."""
+    """YOLOv8 detection + red impurity highlight. Raises AnalysisError when it cannot grade the photo."""
     if not YOLO_WEIGHTS.exists():
         raise AnalysisError(
             f"YOLOv8 weights not found: {YOLO_WEIGHTS}. Train or copy the model first (see ml_service/models/README.md).",

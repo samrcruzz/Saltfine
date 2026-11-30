@@ -5,7 +5,7 @@ Roboflow project: SaltFine Impurities (object detection)
   https://app.roboflow.com/samuels-workspace-uendm/saltfine-impurities
 
 Classes to label in Roboflow (use exactly these names):
-  salt_crystal   -> drawn GREEN by highlight.py
+  salt_crystal   -> counted by highlight.py (not drawn)
   impurity       -> drawn RED   by highlight.py
 
 Setup: put your PRIVATE Roboflow API key in ml_service/.env (gitignored):
