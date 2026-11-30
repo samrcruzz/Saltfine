@@ -1,28 +1,44 @@
 # SALTURE Machine Learning Model Directory
 
-Place your trained MobileNetV2 model files in this folder.
+This folder holds the YOLOv8 detector used by the website and its archived versions.
 
-### Supported Model Formats:
-1. **ONNX (Recommended for Production & Raspberry Pi):**
-   - Filename: `mobilenetv2_saltfine.onnx`
-   - Input shape: `[1, 3, 224, 224]`
-   - Color format: RGB
-   - Normalization:
-     - Mean: `[0.485, 0.456, 0.406]`
-     - Std: `[0.229, 0.224, 0.225]`
+## Files
 
-2. **PyTorch Weights:**
-   - Filename: `mobilenetv2_saltfine.pt` or `mobilenetv2_saltfine.pth`
+| File | Purpose |
+| --- | --- |
+| `saltfine_yolov8.pt` | **Live model.** `predict.py` loads this file for every analysis. |
+| `saltfine_yolov8.onnx` | ONNX export of the live model, for onnxruntime / Raspberry Pi. Written by `train_yolo.py`, `pipeline.py promote` / `rollback` and the Dev Dashboard's **Export ONNX**. The app does not use it for grading; the Dev Dashboard only shows its file details. |
+| `saltfine_yolov8_synthetic.pt` / `.onnx` | Smoke-test model trained on generated images. Not accurate on real photos and not used by the app. |
+| `versions/` | Previous live models, archived before each replacement. `versions/history.json` lists them. |
 
-### Class Mapping (Section 2.2 of Manuscript):
-| Class Index | Fineness Grade | Size Range |
-| :---: | :---: | :---: |
-| `0` | **Fine** | 0.20 – 0.99 mm |
-| `1` | **Medium** | 1.00 – 1.99 mm |
-| `2` | **Coarse** | 2.00 – 4.00 mm |
+## Model
 
-### Automatic Detection:
-When `predict.py` executes:
-- It loads `saltfine_yolov8.pt` from this directory and runs YOLOv8 detection on the photo.
-- If the weights are missing or the model cannot be loaded, it prints `{"error": ...}` and exits non-zero. There is
-  no fallback: the backend reports the error and saves no record, so no made-up result is ever recorded.
+- **Architecture:** YOLOv8n (detection), fine-tuned from the COCO base weights in `ml_service/yolov8n.pt`.
+- **Classes:**
+
+| Index | Class | Meaning |
+| :---: | --- | --- |
+| `0` | `salt_crystal` | Salt crystal |
+| `1` | `impurity` | Black specks, sand, clay, shell grit |
+
+## Grading (`predict.py`)
+
+1. The model detects crystals and impurities in the photo and draws a highlighted copy of it.
+2. The impurity area as a percentage of the detected area is reported as `contamination_area_pct`.
+3. The grade follows from that percentage. The default threshold is `FOOD_GRADE_MAX_IMPURITY_PCT = 0.20`:
+   - At or below 0.20%: `Preprocessed Food Goods`
+   - Above 0.20%: `Industrial Goods`
+
+   The Dev Dashboard's Settings page can change the threshold used by website uploads and sorting cycles (`predict.py
+   --threshold`). The grade ranges shown on screen do not follow a changed value, so keep it at 0.20% unless the
+   standard itself changes.
+4. If nothing is detected, there is nothing to grade. The script exits with code 3 and reports no grade.
+
+There is no fallback. If the weights are missing or fail to load, `predict.py` prints `{"error": ...}` and exits non-zero. The backend then reports the error and saves no record.
+
+## Retraining
+
+- `train_yolo.py`: trains a model and saves `saltfine_yolov8.pt` and `.onnx` here.
+- `pipeline.py`: the full fine-tune flow (label, train, evaluate, promote). See [`ml_service/FINETUNE.md`](../FINETUNE.md).
+
+Before a new model replaces `saltfine_yolov8.pt`, the current one is archived in `versions/`. To go back to an earlier version, use `pipeline.py rollback --version <name>`.
