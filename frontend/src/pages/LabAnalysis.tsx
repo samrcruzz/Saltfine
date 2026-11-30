@@ -104,7 +104,7 @@ function fromStored(s: StoredLabItem<AnalyzedSample>): QueueItem {
 const ANALYSIS_CONCURRENCY = 3
 
 // Sends the photo to the backend, which runs the trained YOLOv8 model (ml_service/predict.py)
-// and returns the counts plus a red (impurity) / green (salt) highlighted copy of the photo.
+// and returns the counts plus a copy with the impurities highlighted in red of the photo.
 async function analyzeWithModel(
   file: File,
   previewUrl: string,
@@ -452,13 +452,13 @@ export default function LabAnalysis() {
   const exportBulkCsv = () => {
     if (doneItems.length === 0) return
     const header = [
-      'Filename', 'Predicted_Grade', 'Purity_Pct', 'Impurity_Pct', 'Impurity_Count', 'Salt_Crystal_Count',
-      'Confidence_Pct', 'Particle_Count', 'Inference_ms', 'Processing_Time_s', 'Mass_g', 'Data_Source', 'Saved_To_Log',
+      'Filename', 'Predicted_Grade', 'Purity_Pct', 'Impurity_Pct', 'Impurity_Count',
+      'Confidence_Pct', 'Inference_ms', 'Processing_Time_s', 'Mass_g', 'Data_Source', 'Saved_To_Log',
     ]
     const rows = doneItems.map(({ result: r, saved }) =>
       [
-        r!.fileName, r!.predictedGrade, r!.purityPct, r!.impurityPct, r!.impurityCount, r!.saltCount,
-        (r!.confidence * 100).toFixed(1), r!.particleCount, r!.inferenceMs, r!.processingTimeS ?? '', r!.massG ?? '',
+        r!.fileName, r!.predictedGrade, r!.purityPct, r!.impurityPct, r!.impurityCount,
+        (r!.confidence * 100).toFixed(1), r!.inferenceMs, r!.processingTimeS ?? '', r!.massG ?? '',
         r!.isDemo ? 'demo (simulated)' : r!.isModelResult ? 'yolov8' : 'not the model (older version)',
         saved ? 'yes' : 'no',
       ].map(csvField).join(','),
@@ -480,7 +480,7 @@ export default function LabAnalysis() {
         <div>
           <h2 className="text-lg font-bold text-ink-900">Laboratory Image & Model Testing Suite</h2>
           <p className="text-sm text-ink-500">
-            Upload salt photos: the trained YOLOv8 model highlights impurities (red) and salt crystals (green), then grades the sample.
+            Upload salt photos: the trained YOLOv8 model highlights the detected impurities in red, then grades the sample.
           </p>
         </div>
 
@@ -663,7 +663,7 @@ export default function LabAnalysis() {
                       alt={`Salt sample ${sample.fileName}`}
                     />
                     <span className="absolute left-3 top-3 rounded bg-navy-900/80 px-2 py-1 font-mono text-[0.7rem] uppercase tracking-wider text-white">
-                      {activeStage === 'original' ? 'Original photo' : 'Red = impurity · Green = salt'}
+                      {activeStage === 'original' ? 'Original photo' : 'Red = impurity'}
                     </span>
                   </div>
 
@@ -695,10 +695,7 @@ export default function LabAnalysis() {
                   <DataRow label="Processing Time">
                     {Number.isFinite(sample.processingTimeS) ? `${sample.processingTimeS!.toFixed(2)} s` : '—'}
                   </DataRow>
-                  <DataRow label="Particle Count">{formatNumber(sample.particleCount)} detected</DataRow>
-                  <DataRow label="Salt Crystals / Impurities">
-                    {formatNumber(sample.saltCount)} / {formatNumber(sample.impurityCount)}
-                  </DataRow>
+                  <DataRow label="Impurity Count">{formatNumber(sample.impurityCount)}</DataRow>
                   <DataRow label="Batch Mass">{sample.massG !== undefined ? `${formatNumber(sample.massG, 1)} g` : '—'}</DataRow>
                 </dl>
 
@@ -752,7 +749,6 @@ export default function LabAnalysis() {
                     <th className="px-3 py-2.5">Predicted Grade</th>
                     <th className="px-3 py-2.5 text-right">Impurities</th>
                     <th className="px-3 py-2.5 text-right">Confidence</th>
-                    <th className="px-3 py-2.5 text-right">Particles</th>
                     <th className="px-3 py-2.5 text-right">Latency</th>
                     <th className="px-3 py-2.5 text-right">Processing</th>
                   </tr>
@@ -788,14 +784,13 @@ export default function LabAnalysis() {
                               {r.impurityPct.toFixed(2)}%
                             </td>
                             <td className="px-3 py-2 text-right tabular-nums">{formatConfidence(r.confidence)}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{r.particleCount}</td>
                             <td className="whitespace-nowrap px-3 py-2 text-right text-xs tabular-nums text-ink-500">{Math.round(r.inferenceMs)} ms</td>
                             <td className="whitespace-nowrap px-3 py-2 text-right text-xs tabular-nums text-ink-500">
                               {Number.isFinite(r.processingTimeS) ? `${r.processingTimeS!.toFixed(2)} s` : '—'}
                             </td>
                           </>
                         ) : (
-                          <td colSpan={6} className="px-3 py-2 text-xs">
+                          <td colSpan={5} className="px-3 py-2 text-xs">
                             {item.status === 'failed' ? (
                               <span className="text-rose-400">Failed: {item.error}</span>
                             ) : item.status === 'analyzing' ? (

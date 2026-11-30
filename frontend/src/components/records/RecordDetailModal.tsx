@@ -65,11 +65,8 @@ export default function RecordDetailModal({ record, onClose }: RecordDetailModal
               <DataRow label="Model">{record.model_name}</DataRow>
             </Section>
 
-            <Section title="Detected particles">
-              <DataRow label="Particle count">{formatNumber(record.particle_count)}</DataRow>
-              <DataRow label="Salt crystals / impurities">
-                {formatNumber(record.salt_crystal_count)} / {formatNumber(record.impurity_count)}
-              </DataRow>
+            <Section title="Detected impurities">
+              <DataRow label="Impurity count">{formatNumber(record.impurity_count)}</DataRow>
             </Section>
 
             <Section title="Sorting and mass">

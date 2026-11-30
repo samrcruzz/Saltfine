@@ -123,10 +123,11 @@ def main():
         salt = salt_boxes(img, min_area=150, max_area=int(0.004 * w * h), skip=imp)
 
         lines, prev = [], img.copy()
-        for cls, boxes, color, th in ((0, salt, (0, 200, 0), 1), (1, imp, (0, 0, 230), 3)):
+        for cls, boxes in ((0, salt), (1, imp)):
             for x, y, bw, bh in boxes:
                 lines.append(f"{cls} {(x + bw / 2) / w:.6f} {(y + bh / 2) / h:.6f} {bw / w:.6f} {bh / h:.6f}")
-                cv2.rectangle(prev, (x, y), (x + bw, y + bh), color, th)
+                if cls == 1:  # the preview shows impurities only; salt labels stay in the .txt files
+                    cv2.rectangle(prev, (x, y), (x + bw, y + bh), (0, 0, 230), 3)
         (args.out / "labels" / f"{f.stem}.txt").write_text("\n".join(lines) + "\n")
         cv2.imwrite(str(args.out / "preview" / f"{f.stem}.jpg"), prev)
         print(f"{f.name}: salt_crystal={len(salt)} impurity={len(imp)}")

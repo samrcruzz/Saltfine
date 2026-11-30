@@ -188,12 +188,12 @@ def save(img, imp_boxes, out_dir, name, preview_dir):
 
 
 def render_preview(img, label_lines):
-    """Draw YOLO label lines: thin green salt boxes, thick red impurity boxes
-    with an 'impurity' tag, and a count banner."""
+    """Draw only the impurity labels: thick red boxes with an 'impurity' tag, and a
+    count banner. Salt-crystal labels stay in the label files (training and the impurity
+    area percentage need them) but are not drawn."""
     h, w = img.shape[:2]
     prev = img.copy()
     imps = []
-    n_salt = 0
     for line in label_lines:
         parts = line.split()
         if len(parts) != 5:
@@ -203,18 +203,15 @@ def render_preview(img, label_lines):
         x2, y2 = int((cx + bw / 2) * w), int((cy + bh / 2) * h)
         if c == 1:
             imps.append((x1, y1, x2, y2))
-        else:
-            n_salt += 1
-            cv2.rectangle(prev, (x1, y1), (x2, y2), (0, 200, 0), 1)
     font = cv2.FONT_HERSHEY_SIMPLEX
-    for x1, y1, x2, y2 in imps:  # drawn last so tags sit on top of salt boxes
+    for x1, y1, x2, y2 in imps:
         cv2.rectangle(prev, (x1, y1), (x2, y2), (0, 0, 230), 3)
         (tw, th), base = cv2.getTextSize("impurity", font, 0.55, 2)
         ty = y1 - 6 if y1 - th - 10 >= 0 else y2 + th + 6  # above the box, or below at the top edge
         tx = min(max(x1, 0), w - tw - 6)
         cv2.rectangle(prev, (tx, ty - th - 4), (tx + tw + 6, ty + base), (0, 0, 230), -1)
         cv2.putText(prev, "impurity", (tx + 3, ty - 2), font, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
-    banner = f"salt_crystal: {n_salt}   impurity: {len(imps)}"
+    banner = f"impurity: {len(imps)}"
     (bw_, bh_), _ = cv2.getTextSize(banner, font, 0.7, 2)
     cv2.rectangle(prev, (0, h - bh_ - 16), (bw_ + 16, h), (0, 0, 0), -1)
     cv2.putText(prev, banner, (8, h - 8), font, 0.7, (255, 255, 255), 2, cv2.LINE_AA)

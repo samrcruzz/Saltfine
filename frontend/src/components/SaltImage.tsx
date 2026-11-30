@@ -84,7 +84,6 @@ export default function SaltImage({ record, className = '' }: SaltImageProps) {
           )}
           {originalUrl && !showOriginal && loadState === 'loaded' && (
             <div className="absolute bottom-3 left-3 flex gap-3 rounded bg-navy-950/75 px-2 py-1 text-[0.7rem] text-white">
-              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[#00c800]" />Salt</span>
               <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[#e60000]" />Impurity</span>
             </div>
           )}

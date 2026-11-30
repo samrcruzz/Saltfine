@@ -6,24 +6,23 @@ export interface ImpurityBreakdownCardProps {
   record: SaltRecord
 }
 
-// Visual breakdown of pure salt crystal ratio vs detected foreign insoluble impurities
+// Purity and impurity share of the detected area, with the impurity count
 export default function ImpurityBreakdownCard({ record }: ImpurityBreakdownCardProps) {
   const impurityPct = record.impurity_pct
   const purityPct = Number((100 - impurityPct).toFixed(2))
   const impurityCount = record.impurity_count
-  const saltCount = record.salt_crystal_count
 
   const isFoodGrade = impurityPct <= 0.20
 
   return (
-    <Card title="Impurities & Particle Breakdown">
+    <Card title="Impurity Breakdown">
       <div className="space-y-4">
         {/* Visual Dual-Ratio Bar */}
         <div>
           <div className="flex justify-between items-baseline text-xs font-semibold mb-1.5">
             <span className="text-emerald-400 flex items-center gap-1">
               <span className="inline-block size-2 rounded-full bg-emerald-500" />
-              Pure Salt Crystals: {purityPct.toFixed(2)}%
+              Purity: {purityPct.toFixed(2)}%
             </span>
             <span className="text-rose-400 flex items-center gap-1">
               <span className="inline-block size-2 rounded-full bg-rose-500" />
@@ -35,7 +34,7 @@ export default function ImpurityBreakdownCard({ record }: ImpurityBreakdownCardP
             <div
               className="bg-emerald-500 transition-all duration-500"
               style={{ flexBasis: `${purityPct}%` }}
-              title={`Pure Salt: ${purityPct}%`}
+              title={`Purity: ${purityPct}%`}
             />
             <div
               className="shrink-0 bg-rose-500 transition-all duration-500"
@@ -45,30 +44,16 @@ export default function ImpurityBreakdownCard({ record }: ImpurityBreakdownCardP
           </div>
         </div>
 
-        {/* Detailed Metrics Grid */}
-        <div className="grid grid-cols-2 gap-3 pt-1">
-          <div className="rounded-lg border border-line bg-panel-muted p-2.5">
-            <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-ink-500">
-              Clean Salt Crystals
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="font-mono text-lg font-bold text-emerald-400 tabular-nums">
-                {saltCount.toLocaleString()}
-              </span>
-              <span className="text-[0.7rem] text-ink-500">grains</span>
-            </div>
+        {/* Impurity count */}
+        <div className="rounded-lg border border-line bg-panel-muted p-2.5">
+          <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-ink-500">
+            Insoluble Specks
           </div>
-
-          <div className="rounded-lg border border-line bg-panel-muted p-2.5">
-            <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-ink-500">
-              Insoluble Specks
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="font-mono text-lg font-bold text-rose-400 tabular-nums">
-                {impurityCount.toLocaleString()}
-              </span>
-              <span className="text-[0.7rem] text-ink-500">specks</span>
-            </div>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <span className="font-mono text-lg font-bold text-rose-400 tabular-nums">
+              {impurityCount.toLocaleString()}
+            </span>
+            <span className="text-[0.7rem] text-ink-500">specks</span>
           </div>
         </div>
 

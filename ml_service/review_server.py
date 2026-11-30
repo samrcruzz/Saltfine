@@ -183,7 +183,7 @@ PAGE = r"""<!doctype html>
   <div id="bar">
     <button id="prev">◀ Prev</button><button id="next">Next ▶</button>
     <button id="mImp" class="on">Draw: impurity</button><button id="mUnc" class="amber">Draw: uncertain</button>
-    <button id="del">Delete selected</button><button id="salt">Salt boxes: on</button>
+    <button id="del">Delete selected</button><button id="salt">Salt boxes: off</button>
     <button id="excl">Exclude photo</button><button id="fit">Fit</button>
     <span class="sp"></span><span id="status"></span>
   </div>
@@ -193,7 +193,7 @@ PAGE = r"""<!doctype html>
 <script>
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), wrap = $('wrap');
-let S, idx = 0, img = new Image(), salt = [], showSalt = true, mode = 'imp', sel = null;
+let S, idx = 0, img = new Image(), salt = [], showSalt = false, mode = 'imp', sel = null;
 let view = {s: 1, x: 0, y: 0}, drag = null, space = false, scaleK = 1;  // scaleK: work-px -> image px
 
 async function load() {
