@@ -4,6 +4,7 @@ import path from 'path'
 import fs from 'fs'
 import { execFile } from 'child_process'
 import { dbService } from '../db'
+import { getDevConfig } from '../devConfig'
 import type { PurityGrade, SaltRecord } from '../types/saltfine'
 
 const router = Router()
@@ -158,9 +159,23 @@ export async function runPythonPipeline(imagePath: string): Promise<PipelineResu
     : path.join(mlDir, '.venv', 'bin', 'python')
   const candidates = [...(fs.existsSync(venvPython) ? [venvPython] : []), 'py', 'python']
 
+  const cfg = getDevConfig()
+  const pyArgs = [
+    scriptPath,
+    imagePath,
+    '--conf',
+    String(cfg.confidence),
+    '--imgsz',
+    String(cfg.imgsz),
+    '--max-det',
+    String(cfg.maxDet),
+    '--threshold',
+    String(cfg.impurityThresholdPct),
+  ]
+
   const errors: string[] = []
   for (const python of candidates) {
-    const attempt = await runPython(python, [scriptPath, imagePath])
+    const attempt = await runPython(python, pyArgs)
     if (attempt.ok) return attempt.result
     errors.push(attempt.error)
     if (attempt.imageProblem) break
@@ -169,15 +184,16 @@ export async function runPythonPipeline(imagePath: string): Promise<PipelineResu
 }
 
 /**
- * Batch mass entered by the operator (massG or mass_g, in grams), or the 100 g thesis batch size when none is given.
+ * Batch mass entered by the operator (massG or mass_g, in grams), or the configured default batch size when none is given.
  * Returns an error message for a value that is present but not a positive number, so a typo is never recorded.
  */
 export function parseMassG(...values: unknown[]): { massG: number } | { error: string } {
+  const defaultMass = getDevConfig().defaultBatchMassG
   const given = values.find((v) => v !== undefined && v !== null && String(v).trim() !== '')
-  if (given === undefined) return { massG: DEFAULT_BATCH_MASS_G }
+  if (given === undefined) return { massG: defaultMass }
   const massG = Number(given)
   if (!Number.isFinite(massG) || massG <= 0 || massG > 100_000) {
-    return { error: `Invalid batch mass ${JSON.stringify(given)}: enter the weighed mass in grams (default ${DEFAULT_BATCH_MASS_G} g).` }
+    return { error: `Invalid batch mass ${JSON.stringify(given)}: enter the weighed mass in grams (default ${defaultMass} g).` }
   }
   return { massG }
 }

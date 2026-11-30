@@ -6,9 +6,10 @@ import path from 'path'
 import type { AddressInfo } from 'net'
 import type { Server } from 'http'
 
-// Isolated accounts file + fixed secret, set BEFORE the app modules load.
+// Isolated accounts/config files + fixed secret, set BEFORE the app modules load.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'saltfine-auth-'))
 process.env.SALTFINE_USERS_FILE = path.join(tmp, 'users.json')
+process.env.SALTFINE_DEV_CONFIG = path.join(tmp, 'dev_config.json')
 process.env.AUTH_SECRET = 'test-secret-test-secret-test-secret-123'
 
 const { hashPassword, verifyPassword } = await import('./passwords')
@@ -84,11 +85,16 @@ describe('HTTP access by role', () => {
   const post = (p: string, cookie = '', body: unknown = {}) =>
     fetch(`${base}${p}`, { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
-  test('signed-out requests are refused, health stays public', async () => {
-    assert.equal((await get('/api/records')).status, 401)
-    assert.equal((await get('/api/images/x.jpg')).status, 401)
+  test('operational dashboard routes are open by default, dev routes require sign-in', async () => {
+    assert.equal((await get('/api/records')).status, 200)
+    assert.equal((await get('/api/cycle/inbox')).status, 200)
+    assert.equal((await post('/api/analyze/upload')).status, 400) // open: missing file -> 400
     assert.equal(await (await get('/api/auth/me')).json(), null)
     assert.equal((await get('/api/health')).status, 200)
+    assert.equal((await get('/api/dev/status')).status, 401)
+    assert.equal((await get('/api/dev/config')).status, 401)
+    assert.equal((await post('/api/records/reset-test-data')).status, 401)
+    assert.equal((await fetch(`${base}/api/records/1`, { method: 'DELETE' })).status, 401)
   })
 
   test('wrong password -> 401 without cookie', async () => {
@@ -103,7 +109,7 @@ describe('HTTP access by role', () => {
     assert.deepEqual(await res.json(), { error: 'Wrong username or password' })
   })
 
-  test('viewer can read but not change or analyze', async () => {
+  test('viewer gets full dashboard access but cannot access dev console or destructive cleanup', async () => {
     const { res, cookie } = await login('Viewer1', 'viewer-pass') // name is case-insensitive
     assert.equal(res.status, 200)
     assert.deepEqual(await res.json(), { username: 'viewer1', role: 'viewer' })
@@ -111,31 +117,38 @@ describe('HTTP access by role', () => {
     assert.deepEqual(await (await get('/api/auth/me', cookie)).json(), { username: 'viewer1', role: 'viewer' })
     assert.equal((await get('/api/records', cookie)).status, 200)
     assert.equal((await get('/api/cycle/inbox', cookie)).status, 200)
-    assert.equal((await post('/api/records', cookie)).status, 403)
-    assert.equal((await post('/api/cycle/trigger', cookie)).status, 403)
-    assert.equal((await post('/api/analyze/upload', cookie)).status, 403)
+    assert.equal((await post('/api/analyze/upload', cookie)).status, 400)
+    assert.equal((await get('/api/dev/status', cookie)).status, 403)
+    assert.equal((await get('/api/dev/config', cookie)).status, 403)
+    assert.equal((await post('/api/records/reset-test-data', cookie)).status, 403)
   })
 
-  test('dev passes the role check', async () => {
+  test('dev passes the role check on dev console routes', async () => {
     const { cookie } = await login('dev1', 'dev-pass-1')
-    // no file attached -> the route itself answers 400, i.e. the role check let it through
-    assert.equal((await post('/api/analyze/upload', cookie)).status, 400)
+    assert.equal((await get('/api/dev/config', cookie)).status, 200)
+    assert.equal((await get('/api/dev/users', cookie)).status, 200)
+    const badCfg = await fetch(`${base}/api/dev/config`, {
+      method: 'PUT',
+      headers: { cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confidence: 99 }),
+    })
+    assert.equal(badCfg.status, 400)
   })
 
   test('role change applies to an open session', async () => {
     const { cookie } = await login('dev1', 'dev-pass-1')
     users.setRole('dev1', 'viewer')
-    assert.equal((await post('/api/analyze/upload', cookie)).status, 403)
+    assert.equal((await get('/api/dev/config', cookie)).status, 403)
     users.setRole('dev1', 'dev')
   })
 
   test('password change and removal end open sessions', async () => {
     const { cookie } = await login('viewer1', 'viewer-pass')
     await users.setPassword('viewer1', 'new-viewer-pass')
-    assert.equal((await get('/api/records', cookie)).status, 401)
+    assert.equal(await (await get('/api/auth/me', cookie)).json(), null)
     const second = await login('viewer1', 'new-viewer-pass')
     users.removeUser('viewer1')
-    assert.equal((await get('/api/records', second.cookie)).status, 401)
+    assert.equal(await (await get('/api/auth/me', second.cookie)).json(), null)
   })
 
   test('logout clears the cookie', async () => {

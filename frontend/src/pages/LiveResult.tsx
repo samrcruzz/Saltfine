@@ -7,7 +7,6 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react'
-import { useAuth } from '../auth/AuthProvider'
 import BatchStrip from '../components/live/BatchStrip'
 import CapturedImageCard from '../components/live/CapturedImageCard'
 import ParticleCard from '../components/live/ParticleCard'
@@ -43,7 +42,7 @@ interface BatchUploadState {
 // Tab 1: Live Classification Result & Real-Time Sorter Ingestion
 export default function LiveResult({ onNavigate }: LiveResultProps) {
   const showToast = useToast()
-  const canRun = useAuth().can('dev') // uploading and triggering cycles is dev-only
+  const canRun = true // full dashboard access by default
   const [triggering, setTriggering] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const cancelBatchRef = useRef(false)

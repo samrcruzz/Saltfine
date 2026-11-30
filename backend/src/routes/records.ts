@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express'
+import { requireDev } from '../auth/middleware'
 import { dbService } from '../db'
 import type { FilterState, FinenessGrade } from '../types/saltfine'
 
@@ -42,8 +43,8 @@ router.post('/', async (req: Request, res: Response) => {
   }
 })
 
-// DELETE /api/records/:id
-router.delete('/:id', async (req: Request, res: Response) => {
+// DELETE /api/records/:id (dev only)
+router.delete('/:id', requireDev, async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id)
     await dbService.deleteRecord(id)
@@ -53,8 +54,8 @@ router.delete('/:id', async (req: Request, res: Response) => {
   }
 })
 
-// POST /api/records/reset-test-data (clean test/upload artifacts)
-router.post('/reset-test-data', async (_req: Request, res: Response) => {
+// POST /api/records/reset-test-data (dev only)
+router.post('/reset-test-data', requireDev, async (_req: Request, res: Response) => {
   try {
     await dbService.clearTestRecords()
     res.json({ success: true, message: 'Test records cleared' })

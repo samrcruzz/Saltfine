@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
-import { LogIn, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, LogIn, TriangleAlert } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import Button from '../components/ui/Button'
 import { Field, inputClass } from '../components/ui/Field'
 import { APP_NAME, APP_TAGLINE } from '../config'
 
-export default function SignIn() {
+export interface SignInProps {
+  notice?: string
+  backHref?: string
+  backLabel?: string
+}
+
+export default function SignIn({ notice, backHref, backLabel }: SignInProps) {
   const { signIn } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -40,6 +46,7 @@ export default function SignIn() {
 
         <form onSubmit={submit} className="space-y-4 rounded-xl border border-line bg-panel p-6 shadow-lg">
           <h1 className="text-lg font-semibold text-ink-900">Sign in</h1>
+          {notice && <p className="text-xs leading-relaxed text-ink-600">{notice}</p>}
 
           <Field label="Username">
             {(id) => (
@@ -82,6 +89,18 @@ export default function SignIn() {
 
           <p className="text-center text-xs text-ink-500">Accounts are created by a dev on the server.</p>
         </form>
+
+        {backHref && (
+          <div className="mt-5 text-center">
+            <a
+              href={backHref}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-navy-200 hover:text-white"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              {backLabel ?? 'Back to User Dashboard'}
+            </a>
+          </div>
+        )}
       </div>
     </main>
   )

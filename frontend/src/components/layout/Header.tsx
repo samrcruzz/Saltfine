@@ -73,6 +73,12 @@ function FeedStatus({ connectedLabel, health }: { connectedLabel: string; health
 function UserMenu() {
   const { user, signOut } = useAuth()
   if (!AUTH_ENABLED || !user) return null
+  const handleSignOut = async () => {
+    await signOut()
+    if (window.location.hash.replace(/^#\/?/, '') === 'dev') {
+      window.location.hash = '/live'
+    }
+  }
   return (
     <div className="flex items-center gap-2.5">
       <span className="inline-flex items-center gap-1.5 text-sm text-ink-700">
@@ -84,7 +90,7 @@ function UserMenu() {
       </span>
       <button
         type="button"
-        onClick={signOut}
+        onClick={handleSignOut}
         className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 text-[0.8rem] font-semibold text-ink-700 hover:bg-canvas"
       >
         <LogOut className="size-3.5" aria-hidden="true" />
@@ -97,6 +103,7 @@ function UserMenu() {
 export interface HeaderProps {
   title: string
   connectedLabel: string
+  extraActions?: React.ReactNode
 }
 
 // Shown whenever simulated data can appear, so it is never taken for measured results
@@ -114,7 +121,7 @@ function DemoBanner({ health }: { health: HealthQuery }) {
   )
 }
 
-export default function Header({ title, connectedLabel }: HeaderProps) {
+export default function Header({ title, connectedLabel, extraActions }: HeaderProps) {
   // Real status (not a fixed label), so a stopped backend or a lost database shows up before a demo goes wrong
   // No `signature`: every poll must update, so "offline" clears as soon as the server is back
   const health = usePolledQuery<ServerHealth>(() => (USE_MOCK ? Promise.resolve({}) : getHealth()), [], {
@@ -128,6 +135,7 @@ export default function Header({ title, connectedLabel }: HeaderProps) {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <FeedStatus connectedLabel={connectedLabel} health={health} />
           <Clock />
+          {extraActions}
           <UserMenu />
         </div>
       </div>

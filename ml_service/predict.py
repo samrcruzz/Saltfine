@@ -13,6 +13,7 @@ Python dependencies are missing, or the model finds nothing to grade, it prints
 Usage: python predict.py <path_to_image>
 """
 
+import argparse
 import contextlib
 import json
 import os
@@ -40,7 +41,13 @@ def fail(message: str, exit_code: int) -> None:
     sys.exit(exit_code)
 
 
-def analyze_with_yolo(image_path: str) -> dict:
+def analyze_with_yolo(
+    image_path: str,
+    conf: float = 0.25,
+    imgsz: int = 1280,
+    max_det: int = 3000,
+    threshold_pct: float = FOOD_GRADE_MAX_IMPURITY_PCT,
+) -> dict:
     """YOLOv8 detection + red/green highlight. Raises AnalysisError when it cannot grade the photo."""
     if not YOLO_WEIGHTS.exists():
         raise AnalysisError(
@@ -60,7 +67,7 @@ def analyze_with_yolo(image_path: str) -> dict:
         src = Path(image_path)
         dst = src.with_name(f"{src.stem}_highlighted{src.suffix or '.jpg'}")
         try:
-            r = highlight_file(src, dst, model)
+            r = highlight_file(src, dst, model, conf=conf, imgsz=imgsz, max_det=max_det)
         except Exception as exc:  # unreadable image, inference error...
             raise AnalysisError(f"YOLOv8 could not analyze the image: {exc}", EXIT_ANALYSIS_FAILED) from exc
 
@@ -72,7 +79,7 @@ def analyze_with_yolo(image_path: str) -> dict:
         )
 
     impurity_pct = round(r.impurity_area_pct, 2)
-    grade = "Preprocessed Food Goods" if impurity_pct <= FOOD_GRADE_MAX_IMPURITY_PCT else "Industrial Goods"
+    grade = "Preprocessed Food Goods" if impurity_pct <= threshold_pct else "Industrial Goods"
     return {
         "predicted_grade": grade,
         "quality_tier": grade,
@@ -90,16 +97,30 @@ def analyze_with_yolo(image_path: str) -> dict:
 
 
 def main():
-    if len(sys.argv) < 2:
+    ap = argparse.ArgumentParser(description="Grade one sea-salt photo with SALTURE YOLOv8.")
+    ap.add_argument("image", nargs="?", help="Path to the sea-salt image")
+    ap.add_argument("--conf", type=float, default=0.25)
+    ap.add_argument("--imgsz", type=int, default=1280)
+    ap.add_argument("--max-det", type=int, default=3000)
+    ap.add_argument("--threshold", type=float, default=FOOD_GRADE_MAX_IMPURITY_PCT)
+    args = ap.parse_args()
+
+    if not args.image:
         fail("No image path provided. Usage: python predict.py <path_to_image>", EXIT_USAGE)
 
-    image_path = sys.argv[1]
+    image_path = args.image
     if not os.path.exists(image_path):
         fail(f"Image file not found: {image_path}", EXIT_USAGE)
 
     start_time = time.perf_counter()
     try:
-        result = analyze_with_yolo(image_path)
+        result = analyze_with_yolo(
+            image_path,
+            conf=args.conf,
+            imgsz=args.imgsz,
+            max_det=args.max_det,
+            threshold_pct=args.threshold,
+        )
     except AnalysisError as exc:
         print(f"[predict] {exc}", file=sys.stderr)
         fail(str(exc), exc.exit_code)

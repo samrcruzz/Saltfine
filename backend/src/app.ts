@@ -1,16 +1,17 @@
 import express from 'express'
 import cors from 'cors'
 import path from 'path'
-import { authenticate, readAnyWriteDev, requireAuth, requireDev } from './auth/middleware'
+import { authenticate, requireDev } from './auth/middleware'
 import authRouter from './routes/auth'
 import recordsRouter from './routes/records'
 import analyzeRouter from './routes/analyze'
 import cycleRouter from './routes/cycle'
+import devRouter from './routes/dev'
 import { dbService, SEED_DEMO_DATA } from './db'
 
-// Who may do what:
-//   viewer  sign in, see live results, records, reports and images
-//   dev     everything a viewer can, plus upload/analyze photos, trigger cycles, save/delete records
+// Access model:
+//   Default (public / viewer): full access to the operational web dashboard (live results, lab analysis, records, reports)
+//   Dev role:                  everything above, plus the Dev Console (/api/dev/*) and destructive record cleanup
 export function createApp() {
   const app = express()
 
@@ -25,7 +26,7 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }))
   app.use(authenticate)
 
-  // Public
+  // Public / Default Dashboard
   app.use('/api/auth', authRouter)
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -40,14 +41,14 @@ export function createApp() {
     })
   })
 
-  // Signed in
   const uploadDir = path.join(process.cwd(), 'uploads')
-  app.use('/api/images', requireAuth, express.static(uploadDir))
-  app.use('/api/records', readAnyWriteDev, recordsRouter)
-  app.use('/api/cycle', readAnyWriteDev, cycleRouter)
+  app.use('/api/images', express.static(uploadDir))
+  app.use('/api/records', recordsRouter)
+  app.use('/api/cycle', cycleRouter)
+  app.use('/api/analyze', analyzeRouter)
 
-  // Dev only
-  app.use('/api/analyze', requireDev, analyzeRouter)
+  // Dev Console only
+  app.use('/api/dev', requireDev, devRouter)
 
   return app
 }

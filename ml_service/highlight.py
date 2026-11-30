@@ -82,9 +82,9 @@ def load_model(weights: Path = DEFAULT_WEIGHTS):
     return _model_cache[key]
 
 
-def highlight(image: np.ndarray, model, conf: float = 0.25, imgsz: int = 1280, labels: bool = False) -> HighlightResult:
+def highlight(image: np.ndarray, model, conf: float = 0.25, imgsz: int = 1280, labels: bool = False, max_det: int = 3000) -> HighlightResult:
     started = time.perf_counter()
-    result = model.predict(image, conf=conf, imgsz=imgsz, max_det=3000, verbose=False)[0]  # dense trays: >1000 crystals
+    result = model.predict(image, conf=conf, imgsz=imgsz, max_det=max_det, verbose=False)[0]  # dense trays: >1000 crystals
     inference_ms = (time.perf_counter() - started) * 1000
     names = result.names
     boxes = result.boxes
