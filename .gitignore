@@ -45,6 +45,10 @@ dataset/val/*/*.jpg
 dataset/val/*/*.jpeg
 dataset/val/*/*.png
 
+# Photo batches added by pipeline.py (originals, JPG copies, labels, previews, review file).
+# Too large for GitHub (batch-2 is 2.3 GB): back these folders up separately.
+dataset/batches/
+
 # Machine Learning models (large binary weights)
 ml_service/models/*.onnx
 ml_service/models/*.pt

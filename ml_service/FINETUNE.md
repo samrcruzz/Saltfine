@@ -36,7 +36,7 @@ and it continues from where it stopped. Review edits are saved on every change.
 | Remove a wrong box | click it, press **Delete** |
 | Zoom / pan / fit | mouse wheel / right-drag or Space+drag / **0** |
 | Next / previous photo | **N** / **P** (or arrow keys) |
-| Hide/show salt boxes | **S** (salt is labelled automatically; view only) |
+| Show/hide salt boxes | **S** (off by default; salt is labelled automatically; view only) |
 | Reject a bad photo | **X** (excluded photos are not used at all) |
 | Done | **Finish review ▶ train** |
 

@@ -1,7 +1,34 @@
 {
   "_note": "Registry of labelled photo batches for ml_service/pipeline.py. Paths are relative to the repo root. 'holdout' photos (and every augmented image made from them) are ALWAYS validation, never training, so model versions stay comparable.",
   "holdout": [
-    "IMG_0688"
+    "IMG_0688",
+    "IMG_20261130_135600",
+    "IMG_20261130_135628",
+    "IMG_20261130_135647",
+    "IMG_20261130_135703",
+    "IMG_20261130_140910",
+    "IMG_20261130_140914",
+    "IMG_20261130_140922",
+    "IMG_20261130_140932",
+    "IMG_20261130_140936",
+    "IMG_20261130_141653",
+    "IMG_20261130_141702",
+    "IMG_20261130_141706",
+    "IMG_20261130_141714",
+    "IMG_20261130_142154",
+    "IMG_20261130_142203",
+    "IMG_20261130_142244",
+    "IMG_20261130_142819",
+    "IMG_20261130_142826",
+    "IMG_20261130_142836",
+    "IMG_20261130_142839",
+    "IMG_20261130_142843",
+    "IMG_20261130_142900",
+    "pure_IMG_7979",
+    "pure_IMG_7980",
+    "pure_IMG_7981",
+    "pure_IMG_7982",
+    "pure_IMG_7983"
   ],
   "batches": {
     "batch-1": {
@@ -10,6 +37,13 @@
       "labels": "dataset/test/prelabels/labels",
       "impurities": "dataset/test/impurities_manual.json",
       "augmented": "dataset/augmented"
+    },
+    "batch-2": {
+      "originals": "dataset/batches/batch-2/originals",
+      "images": "dataset/batches/batch-2/jpg",
+      "labels": "dataset/batches/batch-2/labels",
+      "impurities": "dataset/batches/batch-2/impurities_manual.json",
+      "augmented": "dataset/batches/batch-2/augmented"
     }
   }
 }
