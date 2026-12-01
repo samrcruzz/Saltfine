@@ -7,6 +7,10 @@ everything else to train. A random split would put near-copies of training
 images into val and give a falsely high score. The holdout list stays fixed as
 batches are added, so every model version is scored on the same photos.
 
+A batch with "checked_only": true contributes only the photos marked checked on
+the review page. Run it through "pipeline.py split" (or finetune), which first
+rebuilds those photos' label files from the corrected boxes.
+
 Usage:
   python make_yolo_split.py                    # -> datasets/saltfine-real/data.yaml
   python make_yolo_split.py --holdout IMG_0688 IMG_1203   # override holdout list
@@ -39,21 +43,37 @@ def is_holdout(stem: str, holdout) -> bool:
     return any(stem == h or stem.endswith("_" + h) for h in holdout)
 
 
+def checked_stems(batch: dict):
+    """Photos marked checked on the review page (excluded ones removed),
+    or None when the batch uses all of its photos.
+    A run started with --unreviewed-drafts uses the whole "_round" instead."""
+    if not batch.get("checked_only"):
+        return None
+    f = REPO / batch["impurities"]
+    meta = json.loads(f.read_text()) if f.exists() else {}
+    wanted = meta.get("_round" if batch.get("unreviewed_drafts") else "_checked", [])
+    return set(wanted) - set(meta.get("_excluded", []))
+
+
 def collect_pairs(batch: dict):
     pairs = []
+    keep = checked_stems(batch)
     img_dir, lbl_dir = REPO / batch["images"], REPO / batch["labels"]
     if img_dir.exists():
-        pairs += [(p, lbl_dir / f"{p.stem}.txt") for p in sorted(img_dir.glob("*.jpg"))]
+        pairs += [(p, lbl_dir / f"{p.stem}.txt") for p in sorted(img_dir.glob("*.jpg"))
+                  if keep is None or p.stem in keep]
     aug = batch.get("augmented")
     if aug and (REPO / aug).exists():
         for cls_dir in ("with_impurities", "without_impurities"):
             d = REPO / aug / cls_dir
-            pairs += [(p, d / "labels" / f"{p.stem}.txt") for p in sorted((d / "images").glob("*.jpg"))]
+            pairs += [(p, d / "labels" / f"{p.stem}.txt") for p in sorted((d / "images").glob("*.jpg"))
+                      if keep is None or is_holdout(p.stem, keep)]  # same name rule: made from a checked photo
     return pairs
 
 
-def build_split(out: Path = DEFAULT_OUT, holdout=None, registry: Path = REGISTRY, quiet=False) -> Path:
-    reg = load_registry(registry)
+def build_split(out: Path = DEFAULT_OUT, holdout=None, registry=REGISTRY, quiet=False) -> Path:
+    """registry: path to batches.json, or an already loaded registry dict."""
+    reg = registry if isinstance(registry, dict) else load_registry(registry)
     holdout = list(holdout or reg.get("holdout", []))
     if out.exists():
         shutil.rmtree(out)

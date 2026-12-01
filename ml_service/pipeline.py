@@ -6,9 +6,11 @@ YOLOv8 model instead of training from zero.
       1 ingest    archive originals (read-only) + JPG working copies, register batch
       2 prelabel  current model proposes impurity boxes -> impurities_manual.json;
                   salt boxes from the OpenCV rules; writes YOLO labels + previews
-        (review)  fix impurities_manual.json, then:  prelabel --batch X --from-json
+        (review)  fix the boxes and mark each photo checked (review_server.py).
+                  Photos already marked checked are never overwritten by prelabel
       3 augment   optional: 50+50 crops / pasted pebbles from this batch
-      4 split     merge ALL batches; fixed holdout photos are always validation
+      4 split     merge ALL batches; fixed holdout photos are always validation.
+                  New batches use only CHECKED photos, with labels rebuilt first
       5 finetune  start from models/saltfine_yolov8.pt, old + new data, low LR.
                   Writes a CANDIDATE in runs/; never touches the live model
       6 compare   live model vs candidate on the same validation set
@@ -18,7 +20,9 @@ YOLOv8 model instead of training from zero.
 Commands (run from ml_service/):
   python pipeline.py ingest D:\\photos\\batch2 --batch batch-2 --holdout IMG_1203
   python pipeline.py prelabel --batch batch-2
-  python pipeline.py prelabel --batch batch-2 --from-json      # after fixing the JSON
+  python pipeline.py prelabel --batch batch-2 --from-json      # after fixing the JSON by hand
+  python pipeline.py prelabel --batch batch-2 --force --weights runs/finetune_X/weights/best.pt
+                                                              # new proposals; checked photos are kept
   python pipeline.py augment  --batch batch-2 --count 50
   python pipeline.py finetune                                  # = split + fine-tune + compare
   python pipeline.py promote  --run runs/finetune_YYYYMMDD_HHMMSS
@@ -45,7 +49,8 @@ REPO = BASE.parent
 sys.path.insert(0, str(BASE))
 
 from augment_dataset import read_any, render_preview  # noqa: E402
-from make_yolo_split import DEFAULT_OUT, REGISTRY, build_split, is_holdout, load_registry, save_registry  # noqa: E402
+from make_yolo_split import (DEFAULT_OUT, REGISTRY, build_split, checked_stems, is_holdout,  # noqa: E402
+                             load_registry, save_registry)
 from prelabel import WORK_W, load_manual, salt_boxes  # noqa: E402
 
 LIVE = BASE / "models" / "saltfine_yolov8.pt"
@@ -53,7 +58,8 @@ VERSIONS = BASE / "models" / "versions"
 HISTORY = VERSIONS / "history.json"
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".dng", ".heic", ".tif", ".tiff", ".bmp", ".webp"}
 EVAL_IMGSZ = 1280  # same size the app uses for inference
-TOL = 0.005        # metric differences smaller than this count as a tie
+MAX_DET = 3000     # same limit as the app: dense photos have far more than 1000 objects
+TOL = 0.005       # metric differences smaller than this count as a tie
 
 
 def best_device() -> str:
@@ -113,6 +119,7 @@ def cmd_ingest(a):
     reg["batches"][a.batch] = {
         "originals": rel(d / "originals"), "images": rel(d / "jpg"), "labels": rel(d / "labels"),
         "impurities": rel(d / "impurities_manual.json"), "augmented": rel(d / "augmented"),
+        "checked_only": True,  # train only on photos marked checked on the review page
     }
     for h in a.holdout or []:
         if h not in reg["holdout"]:
@@ -127,6 +134,74 @@ def dump_boxes(data: dict) -> str:
     """One photo per line so the JSON is easy to review and edit by hand."""
     rows = [f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in data.items()]
     return "{\n" + ",\n".join(rows) + "\n}\n"
+
+
+def write_labels(photo: Path, imp: list, lbl_dir: Path, prev_dir: Path) -> None:
+    """YOLO label file + preview for one photo. imp = impurity boxes as (x, y, w, h) at WORK_W."""
+    full = cv2.imread(str(photo))
+    img = cv2.resize(full, (WORK_W, round(full.shape[0] * WORK_W / full.shape[1])), interpolation=cv2.INTER_AREA)
+    h, w = img.shape[:2]
+    salt = salt_boxes(img, min_area=150, max_area=int(0.004 * w * h), skip=imp)
+    lines = [f"0 {(x + bw / 2) / w:.6f} {(y + bh / 2) / h:.6f} {bw / w:.6f} {bh / h:.6f}" for x, y, bw, bh in salt]
+    lines += [f"1 {(x + bw / 2) / w:.6f} {(y + bh / 2) / h:.6f} {bw / w:.6f} {bh / h:.6f}" for x, y, bw, bh in imp]
+    (lbl_dir / f"{photo.stem}.txt").write_text("\n".join(lines) + "\n")
+    cv2.imwrite(str(prev_dir / f"{photo.stem}.jpg"), render_preview(img, lines))
+
+
+def refresh_checked_labels(reg: dict = None, quiet=False) -> None:
+    """For checked_only batches, rebuild the checked photos' label files from the
+    review JSON, so training never runs on boxes from before your corrections."""
+    reg = reg or load_registry()
+    for name, b in reg["batches"].items():
+        keep = checked_stems(b)
+        if keep is None:
+            continue
+        img_dir, lbl_dir, json_path = REPO / b["images"], REPO / b["labels"], REPO / b["impurities"]
+        if not img_dir.exists():
+            continue
+        prev_dir = lbl_dir.parent / "preview"
+        lbl_dir.mkdir(parents=True, exist_ok=True)
+        prev_dir.mkdir(parents=True, exist_ok=True)
+        manual = load_manual(json_path)
+        photos = sorted(img_dir.glob("*.jpg"))
+        used = [p for p in photos if p.stem in keep]
+        drafts = b.get("unreviewed_drafts")
+        if drafts:
+            print(f"[!] {name}: training on {len(used)} photos of UNREVIEWED draft boxes from {b['impurities']}. "
+                  "Nobody has checked them, so treat the scores with caution.")
+        elif not quiet:
+            print(f"[*] {name}: {len(used)} checked photos; rebuilding their labels from your boxes "
+                  f"({len(photos) - len(used)} other photos are not used)")
+        for p in used:
+            write_labels(p, manual.get(p.stem, []), lbl_dir, prev_dir)
+        if not used:
+            print(f"[!] {name}: NO photo is marked checked, so this batch adds nothing to training. "
+                  f"Run: python review_server.py --batch {name}")
+        meta = json.loads(json_path.read_text()) if json_path.exists() else {}
+        wanted = [s for s in meta.get("_round", []) if is_holdout(s, reg.get("holdout", []))]
+        done = sum(s in keep for s in wanted)
+        if done < len(wanted):
+            print(f"[!] {name}: only {done} of {len(wanted)} test photos in the round are checked. "
+                  "Check them all before trusting the comparison.")
+
+
+def drafts_registry(path: Path) -> dict:
+    """Registry for a one-off run on a batch's whole round of UNREVIEWED draft boxes, read from
+    `path` (a snapshot kept in the batch folder). Nothing is marked checked."""
+    path = Path(path).resolve()
+    reg = load_registry()
+    for b in reg["batches"].values():
+        if b.get("checked_only") and (REPO / b["impurities"]).parent.resolve() == path.parent and path.exists():
+            b.update(impurities=rel(path), unreviewed_drafts=True)
+            return reg
+    raise SystemExit(f"--unreviewed-drafts: {path} must be a JSON file in the folder of a checked_only batch")
+
+
+def prepare_split(quiet=False, drafts: Path = None) -> Path:
+    reg = drafts_registry(drafts) if drafts else load_registry()
+    refresh_checked_labels(reg, quiet=quiet)
+    return build_split(DEFAULT_OUT, registry=reg, quiet=quiet)
+
 
 def cmd_prelabel(a):
     b = get_batch(a.batch)
@@ -144,23 +219,36 @@ def cmd_prelabel(a):
     else:
         if json_path.exists() and not a.force:
             raise SystemExit(f"{rel(json_path)} exists (maybe already reviewed). Use --from-json to "
-                             "regenerate labels from it, or --force to overwrite with new model proposals.")
+                             "regenerate labels from it, or --force for new model proposals "
+                             "(photos marked checked are kept).")
         from ultralytics import YOLO
 
-        model = YOLO(str(LIVE))
+        old = json.loads(json_path.read_text()) if json_path.exists() else {}
+        keep = set(old.get("_checked", []))
+        weights = Path(a.weights).resolve() if getattr(a, "weights", None) else LIVE
+        model = YOLO(str(weights))
         data = {"_note": f"Impurity boxes PROPOSED by the model (conf >= {a.conf}). REVIEW: delete wrong "
-                         "boxes, add missed ones, then run: pipeline.py prelabel --batch "
-                         f"{a.batch} --from-json.  Format [x1, y1, x2, y2] px at {WORK_W} px width."}
+                         "boxes, add missed ones and mark each photo checked (review_server.py --batch "
+                         f"{a.batch}).  Format [x1, y1, x2, y2] px at {WORK_W} px width."}
         for p in photos:
+            if p.stem in keep:  # your checked boxes are never overwritten
+                data[p.stem] = old.get(p.stem, [])
+                continue
             full = cv2.imread(str(p))
             k = WORK_W / full.shape[1]
-            r = model.predict(full, conf=a.conf, imgsz=EVAL_IMGSZ, max_det=1000, verbose=False)[0]
+            r = model.predict(full, conf=a.conf, imgsz=EVAL_IMGSZ, max_det=MAX_DET, verbose=False)[0]
             boxes = []
             for (x1, y1, x2, y2), c in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist()):
                 if "impur" in r.names[int(c)]:
                     boxes.append([round(x1 * k), round(y1 * k), round(x2 * k), round(y2 * k)])
             data[p.stem] = boxes
             print(f"    {p.name}: model proposes {len(boxes)} impurities")
+        for key in ("_uncertain", "_no_paste", "_excluded", "_checked", "_round"):
+            if key in old:
+                data[key] = old[key]
+        if old:
+            shutil.copy2(json_path, json_path.with_name(json_path.name + ".bak"))
+            print(f"[*] kept your boxes on {len(keep)} checked photos")
         json_path.write_text(dump_boxes(data))
         manual = load_manual(json_path)
 
@@ -171,19 +259,10 @@ def cmd_prelabel(a):
             (prev_dir / f"{p.stem}.jpg").unlink(missing_ok=True)
             print(f"    {p.name}: excluded during review (not used)")
             continue
-        full = cv2.imread(str(p))
-        img = cv2.resize(full, (WORK_W, round(full.shape[0] * WORK_W / full.shape[1])), interpolation=cv2.INTER_AREA)
-        h, w = img.shape[:2]
-        imp = manual.get(p.stem, [])  # (x, y, w, h)
-        salt = salt_boxes(img, min_area=150, max_area=int(0.004 * w * h), skip=imp)
-        lines = [f"0 {(x + bw / 2) / w:.6f} {(y + bh / 2) / h:.6f} {bw / w:.6f} {bh / h:.6f}" for x, y, bw, bh in salt]
-        lines += [f"1 {(x + bw / 2) / w:.6f} {(y + bh / 2) / h:.6f} {bw / w:.6f} {bh / h:.6f}" for x, y, bw, bh in imp]
-        (lbl_dir / f"{p.stem}.txt").write_text("\n".join(lines) + "\n")
-        cv2.imwrite(str(prev_dir / f"{p.stem}.jpg"), render_preview(img, lines))
+        write_labels(p, manual.get(p.stem, []), lbl_dir, prev_dir)
     print(f"[*] labels: {rel(lbl_dir)}   previews: {rel(prev_dir)}")
     if not a.from_json:
-        print(f"[*] REVIEW the previews, fix {rel(json_path)}, then: "
-              f"python pipeline.py prelabel --batch {a.batch} --from-json")
+        print(f"[*] REVIEW: python review_server.py --batch {a.batch}   (mark each photo checked)")
 
 
 # ------------------------------------------------------------------ 3 augment
@@ -230,7 +309,7 @@ def archive_live(note: str) -> dict:
 def evaluate(weights: Path, data_yaml: Path) -> dict:
     from ultralytics import YOLO
 
-    m = YOLO(str(weights)).val(data=str(data_yaml), imgsz=EVAL_IMGSZ, max_det=1000, device=best_device(), workers=0,
+    m = YOLO(str(weights)).val(data=str(data_yaml), imgsz=EVAL_IMGSZ, max_det=MAX_DET, device=best_device(), workers=0,
                                plots=False, verbose=False, project=str(BASE / "runs" / "eval"), exist_ok=True)
     names = m.names
     out = {"mAP50": float(m.box.map50), "mAP50-95": float(m.box.map)}
@@ -269,7 +348,8 @@ def print_table(old, new):
 def cmd_finetune(a):
     from ultralytics import YOLO
 
-    data_yaml = build_split(DEFAULT_OUT)
+    drafts = getattr(a, "unreviewed_drafts", None)
+    data_yaml = prepare_split(drafts=drafts)
     archive_live("live model before fine-tune")
     name = datetime.now().strftime("finetune_%Y%m%d_%H%M%S")
     device = a.device or best_device()
@@ -282,20 +362,22 @@ def cmd_finetune(a):
                 optimizer="AdamW", lr0=a.lr0, lrf=0.1,
                 # gentle warm-up: the default warmup_bias_lr=0.1 scrambles a trained head
                 warmup_epochs=1, warmup_bias_lr=a.lr0,
-                project=str(BASE / "runs"), name=name, exist_ok=False, max_det=1000,
+                project=str(BASE / "runs"), name=name, exist_ok=False, max_det=MAX_DET,
                 flipud=0.5, fliplr=0.5, hsv_h=0.005, hsv_s=0.3, hsv_v=0.3, plots=False)
     run = BASE / "runs" / name
-    return run, compare(run, data_yaml)
+    return run, compare(run, data_yaml, drafts=drafts)
 
 
-def compare(run: Path, data_yaml: Path = None):
-    data_yaml = data_yaml or build_split(DEFAULT_OUT, quiet=True)
+def compare(run: Path, data_yaml: Path = None, drafts: Path = None):
+    data_yaml = data_yaml or prepare_split(quiet=True, drafts=drafts)
     cand = run / "weights" / "best.pt"
     print(f"\n[*] evaluating on the fixed validation set at {EVAL_IMGSZ} px ...")
     old, new = evaluate(LIVE, data_yaml), evaluate(cand, data_yaml)
     print_table(old, new)
     ok, why = verdict(old, new)
-    (run / "compare.json").write_text(json.dumps({"live": old, "candidate": new, "promote": ok, "reason": why}, indent=2))
+    labels = f"UNREVIEWED drafts: {Path(drafts).name}" if drafts else "checked photos"
+    (run / "compare.json").write_text(json.dumps(
+        {"live": old, "candidate": new, "promote": ok, "reason": why, "labels": labels}, indent=2))
     if ok:
         print(f"\n[+] RECOMMEND PROMOTE ({why}):  python pipeline.py promote --run {rel(run)}")
     else:
@@ -304,7 +386,7 @@ def compare(run: Path, data_yaml: Path = None):
 
 
 def cmd_compare(a):
-    compare(a.run.resolve())
+    compare(a.run.resolve(), drafts=a.unreviewed_drafts)
 
 
 # ------------------------------------------------------------------ auto: the whole loop
@@ -344,7 +426,7 @@ def cmd_auto(a):
     print(f"[*] batch '{a.batch}' is at stage: {get_stage(a.batch)}")
 
     if not reached(a.batch, "prelabeled"):
-        cmd_prelabel(ns(batch=a.batch, conf=a.conf, from_json=False, force=True))
+        cmd_prelabel(ns(batch=a.batch, conf=a.conf, from_json=False, force=True, weights=None))
         set_stage(a.batch, "prelabeled")
 
     if not reached(a.batch, "reviewed"):
@@ -447,7 +529,9 @@ def main():
     s.add_argument("--batch", required=True)
     s.add_argument("--conf", type=float, default=0.2, help="lower = more proposals to review")
     s.add_argument("--from-json", action="store_true", help="regenerate labels from the reviewed JSON")
-    s.add_argument("--force", action="store_true", help="overwrite an existing impurities JSON")
+    s.add_argument("--force", action="store_true",
+                   help="new proposals even if the JSON exists (photos marked checked are kept)")
+    s.add_argument("--weights", type=Path, default=None, help="model that proposes the boxes (default: the live model)")
     s.set_defaults(fn=cmd_prelabel)
 
     s = sub.add_parser("augment", help="make with/without-impurity crops for a batch")
@@ -457,7 +541,7 @@ def main():
     s.set_defaults(fn=cmd_augment)
 
     s = sub.add_parser("split", help="merge all batches into datasets/saltfine-real")
-    s.set_defaults(fn=lambda _a: build_split(DEFAULT_OUT))
+    s.set_defaults(fn=lambda _a: prepare_split())
 
     s = sub.add_parser("finetune", help="split + fine-tune from the live model + compare")
     s.add_argument("--epochs", type=int, default=25)
@@ -468,10 +552,14 @@ def main():
     s.add_argument("--device", default=None, help="'0' (first GPU) or 'cpu'; default: GPU if available")
     # 0: PyTorch DataLoader worker processes crash on Python 3.15 + torch 2.14 (Windows); the GPU still does the work
     s.add_argument("--workers", type=int, default=0)
+    s.add_argument("--unreviewed-drafts", type=Path, default=None,
+                   help="train on a batch's whole round of boxes NOBODY has checked, from this JSON snapshot")
     s.set_defaults(fn=cmd_finetune)
 
     s = sub.add_parser("compare", help="live model vs a candidate run")
     s.add_argument("--run", type=Path, required=True)
+    s.add_argument("--unreviewed-drafts", type=Path, default=None,
+                   help="score on the same unreviewed snapshot the run was trained with")
     s.set_defaults(fn=cmd_compare)
 
     s = sub.add_parser("promote", help="make a candidate the live model (old one archived)")

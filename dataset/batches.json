@@ -1,5 +1,5 @@
 {
-  "_note": "Registry of labelled photo batches for ml_service/pipeline.py. Paths are relative to the repo root. 'holdout' photos (and every augmented image made from them) are ALWAYS validation, never training, so model versions stay comparable.",
+  "_note": "Registry of labelled photo batches for ml_service/pipeline.py. Paths are relative to the repo root. 'holdout' photos (and every augmented image made from them) are ALWAYS validation, never training, so model versions stay comparable. A batch with 'checked_only' trains only on photos marked checked on the review page.",
   "holdout": [
     "IMG_0688",
     "IMG_20261130_135600",
@@ -43,7 +43,8 @@
       "images": "dataset/batches/batch-2/jpg",
       "labels": "dataset/batches/batch-2/labels",
       "impurities": "dataset/batches/batch-2/impurities_manual.json",
-      "augmented": "dataset/batches/batch-2/augmented"
+      "augmented": "dataset/batches/batch-2/augmented",
+      "checked_only": true
     }
   }
 }

@@ -85,11 +85,18 @@ def salt_boxes(bgr, min_area, max_area, skip):
     markers[(mask > 0) & (markers == 1)] = 0  # unknown region to flood
     markers = cv2.watershed(bgr, markers)
 
+    # group the crystal pixels by label in one pass (searching the whole photo once per crystal takes ~15 s a photo)
+    ys_all, xs_all = np.nonzero(markers >= 2)
+    ids = markers[ys_all, xs_all]
+    order = np.argsort(ids, kind="stable")
+    ys_all, xs_all = ys_all[order], xs_all[order]
+    _, starts, sizes = np.unique(ids[order], return_index=True, return_counts=True)
+
     out = []
-    for lbl in range(2, n + 1):
-        ys, xs = np.nonzero(markers == lbl)
-        if len(xs) < min_area:
+    for start, size in zip(starts, sizes):
+        if size < min_area:
             continue
+        xs, ys = xs_all[start:start + size], ys_all[start:start + size]
         x, y, x2, y2 = xs.min(), ys.min(), xs.max(), ys.max()
         w, h = x2 - x + 1, y2 - y + 1
         if w * h <= max_area and 0.3 <= w / h <= 3.3:
