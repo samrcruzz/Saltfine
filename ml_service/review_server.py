@@ -148,6 +148,8 @@ def make_handler(rv: Review):
 def run_review(batch: dict, name: str, port: int = 8765, open_browser: bool = True) -> dict:
     """Blocks until the user clicks 'Finish review'. Returns the saved JSON data."""
     rv = Review(batch, name)
+    if not rv.photos:
+        raise SystemExit(f"No photos in {batch['images']}: copy the batch's photos there to review it.")
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(rv))
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()

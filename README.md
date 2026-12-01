@@ -48,7 +48,7 @@ Saltfine/
     ├── batches.json              # Photo batches and the fixed test photos
     ├── test/                     # Batch 1 photos and hand-checked impurity boxes
     ├── augmented/                # Extra training images made from batch 1
-    └── batches/                  # Later photo batches: kept on your computer, not in Git
+    └── batches/                  # Later photo batches: only their impurity box files are in Git, not the photos
 ```
 
 ---

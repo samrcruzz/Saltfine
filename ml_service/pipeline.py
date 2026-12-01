@@ -208,9 +208,12 @@ def cmd_prelabel(a):
     img_dir, lbl_dir = REPO / b["images"], REPO / b["labels"]
     json_path = REPO / b["impurities"]
     prev_dir = lbl_dir.parent / "preview"
+    photos = sorted(img_dir.glob("*.jpg"))
+    if not photos:  # e.g. a fresh clone: the label file is in Git, the photos are not
+        raise SystemExit(f"No photos in {rel(img_dir)}, so there is nothing to label. "
+                         f"The boxes in {rel(json_path)} are left as they are.")
     lbl_dir.mkdir(parents=True, exist_ok=True)
     prev_dir.mkdir(parents=True, exist_ok=True)
-    photos = sorted(img_dir.glob("*.jpg"))
 
     if a.from_json:
         if not json_path.exists():
@@ -243,6 +246,9 @@ def cmd_prelabel(a):
                     boxes.append([round(x1 * k), round(y1 * k), round(x2 * k), round(y2 * k)])
             data[p.stem] = boxes
             print(f"    {p.name}: model proposes {len(boxes)} impurities")
+        for stem, boxes in old.items():  # photos that are not on this computer keep their boxes
+            if not stem.startswith("_") and stem not in data:
+                data[stem] = boxes
         for key in ("_uncertain", "_no_paste", "_excluded", "_checked", "_round"):
             if key in old:
                 data[key] = old[key]

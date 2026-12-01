@@ -293,9 +293,10 @@ litrato sa analysis at ~8 min ang fine-tune, ayos lang para sa demo.
 
 Kapag may bagong batch ng litrato (hal. nasa `D:\photos\batch3`), ito ang paraan para turuan ulit ang model.
 
-> **Tungkol sa batch 2:** nakalista ito sa `dataset\batches.json`, pero **wala sa GitHub ang mga litrato at label
-> nito** (masyadong malaki ang mga litrato). Sa ibang laptop, batch 1 lang ang gagamitin sa training maliban kung
-> kokopyahin mo ang folder na `dataset\batches\`. Kaya `batch-3` ang pangalan ng susunod na batch.
+> **Tungkol sa batch 2:** nakalista ito sa `dataset\batches.json`, at nasa GitHub ang mga **box ng impurity** nito
+> (JSON files), pero **wala ang mga litrato** (masyadong malaki). **Wala pang litrato sa batch 2 na na-check ng
+> tao** (tingnan ang [`dataset/README.md`](dataset/README.md)). Sa ibang laptop, batch 1 lang ang gagamitin sa
+> training. Kaya `batch-3` ang pangalan ng susunod na batch.
 
 ```powershell
 cd $HOME\Saltfine\ml_service

@@ -46,8 +46,11 @@ dataset/val/*/*.jpeg
 dataset/val/*/*.png
 
 # Photo batches added by pipeline.py (originals, JPG copies, labels, previews, review file).
-# Too large for GitHub (batch-2 is 2.3 GB): back these folders up separately.
-dataset/batches/
+# Photos are too large for GitHub (batch-2 is 2.3 GB): back these folders up separately.
+# Only the impurity box files are tracked.
+dataset/batches/*/*
+!dataset/batches/*/impurities_manual.json
+!dataset/batches/batch-2/round1_unreviewed_drafts.json
 
 # Machine Learning models (large binary weights)
 ml_service/models/*.onnx
