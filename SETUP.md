@@ -291,19 +291,32 @@ litrato sa analysis at ~8 min ang fine-tune, ayos lang para sa demo.
 
 ### 9b. I-fine-tune ang model gamit ang bagong mga litrato
 
-Kapag may bagong batch ng litrato (hal. nasa `D:\photos\batch2`), pinapatalino nito ang model. Ang bagong model ay
-magiging "live" **lang kung mas magaling** ito kaysa sa kasalukuyan, at naitatabi ang lumang version.
+Kapag may bagong batch ng litrato (hal. nasa `D:\photos\batch3`), ito ang paraan para turuan ulit ang model.
+
+> **Tungkol sa batch 2:** nakalista ito sa `dataset\batches.json`, pero **wala sa GitHub ang mga litrato at label
+> nito** (masyadong malaki ang mga litrato). Sa ibang laptop, batch 1 lang ang gagamitin sa training maliban kung
+> kokopyahin mo ang folder na `dataset\batches\`. Kaya `batch-3` ang pangalan ng susunod na batch.
 
 ```powershell
 cd $HOME\Saltfine\ml_service
 ```
 ```powershell
-.\.venv\Scripts\python.exe pipeline.py auto D:\photos\batch2 --batch batch-2 --holdout IMG_1203
+.\.venv\Scripts\python.exe pipeline.py auto D:\photos\batch3 --batch batch-3 --holdout IMG_1203 --no-promote
 ```
 
-(Palitan ang `D:\photos\batch2` ng folder ng mga litrato, at ang `IMG_1203` ng pangalan ng **isang** litrato na
-itatabi para sa testing.) Magbubukas ng review page sa browser (`http://127.0.0.1:8765`) para itama ang mga box;
-pagkatapos i-click ang **Finish review ▶ train**, awtomatiko na ang lahat.
+(Palitan ang `D:\photos\batch3` ng folder ng mga litrato, at ang `IMG_1203` ng pangalan ng **isang** litrato na
+itatabi para sa testing.) Magbubukas ng review page sa browser (`http://127.0.0.1:8765`):
+
+1. Lagyan ng box ang bawat **malinaw** na impurity (bato, shell, dahon, plastic), **isang box kada piraso**, at burahin
+   ang maling box. Hindi kailangan ang maliliit na tuldok.
+2. Kapag tama na ang isang litrato, pindutin ang **C** (o i-click ang **Mark checked**). **Ang mga naka-check na
+   litrato lang ang gagamitin sa training.** Hindi sapat na binuksan lang ang litrato.
+3. I-check din ang itinabing test na litrato.
+4. I-click ang **Finish & close**. Saka kusang tutuloy ang training at comparison.
+
+Dahil sa `--no-promote`, **hindi papalitan ang model ng website**. Kung lumabas na mas magaling ang bagong model at
+gusto mo itong gamitin (subukan muna sa sarili mong litrato), patakbuhin ang `promote` command na ipapakita nito,
+gamit ang `.\.venv\Scripts\python.exe` sa halip na `python`. Naitatabi ang lumang version.
 
 Iba pang command (mula sa `ml_service`):
 

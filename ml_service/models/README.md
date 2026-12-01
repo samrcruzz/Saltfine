@@ -7,13 +7,13 @@ This folder holds the YOLOv8 detector used by the website and its archived versi
 | File | Purpose |
 | --- | --- |
 | `saltfine_yolov8.pt` | **Live model.** `predict.py` loads this file for every analysis. |
-| `saltfine_yolov8.onnx` | ONNX export of the live model, for onnxruntime / Raspberry Pi. Written by `train_yolo.py`, `pipeline.py promote` / `rollback` and the Dev Dashboard's **Export ONNX**. The app does not use it for grading; the Dev Dashboard only shows its file details. |
-| `saltfine_yolov8_synthetic.pt` / `.onnx` | Smoke-test model trained on generated images. Not accurate on real photos and not used by the app. |
-| `versions/` | Previous live models, archived before each replacement. `versions/history.json` lists them. |
+| `saltfine_yolov8.onnx` | ONNX export of the live model, for onnxruntime / Raspberry Pi. Not in the repository; written by `train_yolo.py`, `pipeline.py promote` / `rollback` and the Dev Dashboard's **Export ONNX**. The app does not use it for grading; the Dev Dashboard only shows its file details. |
+| `saltfine_yolov8_synthetic.pt` / `.onnx` | Smoke-test model trained on generated images (local only, not in the repository). Not accurate on real photos and not used by the app. |
+| `versions/` | Archived copies of live models, saved before training or replacing one. `versions/history.json` lists them. |
 
 ## Model
 
-- **Architecture:** YOLOv8n (detection), fine-tuned from the COCO base weights in `ml_service/yolov8n.pt`.
+- **Architecture:** YOLOv8n (detection), first trained from the COCO base weights `yolov8n.pt` (not in the repository; Ultralytics downloads it when needed). The live model was trained on the batch 1 photos.
 - **Classes:**
 
 | Index | Class | Meaning |

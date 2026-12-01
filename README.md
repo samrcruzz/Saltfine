@@ -24,26 +24,31 @@ SALTURE is an industrial quality evaluation and sorting platform for sea salt. T
 ```
 Saltfine/
 ├── frontend/                     # React 19 + TypeScript + Vite + Tailwind CSS (Port 5173)
-│   ├── src/                      # UI Components, Live Result, Lab CV Inspector, Records, Reports
+│   ├── src/                      # UI Components, Live Result, Lab CV Inspector, Records, Reports, Dev Dashboard
 │   ├── package.json
 │   └── tsconfig.json
 │
 ├── backend/                      # Express.js 5 + TypeScript + Node.js (Port 5000)
-│   ├── src/                      # REST API, PostgreSQL Pool (pg) + Auto-Fallback In-Memory Store
-│   ├── uploads/                  # Temporary staging for uploaded/captured crystal images
+│   ├── src/                      # REST API, sign-in, PostgreSQL Pool (pg) + Auto-Fallback In-Memory Store
+│   ├── seed/users.json           # Accounts created on first start
 │   ├── package.json
 │   └── tsconfig.json
 │
-├── ml_service/                   # Python Machine Learning Subsystem
-│   ├── models/                   # Location for 'salt_impurity_rf.joblib' weights
+├── ml_service/                   # Python Machine Learning Subsystem (YOLOv8)
+│   ├── models/saltfine_yolov8.pt # Live model the website uses
+│   ├── models/versions/          # Archived models, for rollback
 │   ├── predict.py                # YOLOv8 inference for one photo (no fallback: errors out if the model cannot run)
-│   ├── train_impurity_detector.py# Random Forest classifier training script
+│   ├── highlight.py              # Draws the detected impurities in red
+│   ├── pipeline.py               # Add photos, label, fine-tune, compare, promote, rollback
+│   ├── review_server.py          # Local page for checking impurity boxes before training
+│   ├── FINETUNE.md               # How to train with new photos
 │   └── requirements.txt          # Python dependencies
 │
-└── dataset/                      # Sea Salt Training & Validation Dataset
-    ├── README.md
-    ├── train/                    # Pure Salt vs. Impurities
-    └── val/                      # Validation split
+└── dataset/                      # Training photos and labels (see dataset/README.md)
+    ├── batches.json              # Photo batches and the fixed test photos
+    ├── test/                     # Batch 1 photos and hand-checked impurity boxes
+    ├── augmented/                # Extra training images made from batch 1
+    └── batches/                  # Later photo batches: kept on your computer, not in Git
 ```
 
 ---
@@ -60,14 +65,17 @@ npm run setup   # once: installs the backend and frontend packages
 npm run dev     # starts the backend (port 5000) and frontend (port 5173) together
 ```
 Then open **http://localhost:5173**. Press `Ctrl+C` once to stop both. If the website is already running,
-`npm run dev` says so instead of failing. You still need `backend/.env` and the ML service set up (steps below).
+`npm run dev` says so instead of failing. You still need `backend/.env` (copy `backend/.env.example`, see
+[SETUP.md](SETUP.md)) and the ML service set up (step 1 below).
 
 ### 1. Setup ML Service
+From the main folder, using Windows paths. The backend uses `ml_service/.venv` when it exists.
 ```bash
-cd ml_service
-py -m pip install -r requirements.txt
-cd ..
+py -3.15 -m venv ml_service/.venv
+ml_service/.venv/Scripts/python.exe -m pip install -r ml_service/requirements.txt
 ```
+For an NVIDIA GPU, install the CUDA build of PyTorch first (see `ml_service/requirements.txt`). To train with
+new photos, see [ml_service/FINETUNE.md](ml_service/FINETUNE.md).
 
 ### 2. Start Backend API
 ```bash

@@ -4,6 +4,9 @@
 (`models/saltfine_yolov8.pt`). A new model only goes live if it beats the current
 one on the same validation photos, and every old version is kept so you can roll back.
 
+The examples add a new batch called `batch-3`: `batch-2` already exists (its photos are not in the
+repository).
+
 Run everything from `ml_service/` with the venv:
 
 ```powershell
@@ -14,17 +17,17 @@ cd C:\Users\Samuel\SaltFine\ml_service
 ## One command: `auto` (recommended)
 
 ```powershell
-python pipeline.py auto D:\photos\batch2 --batch batch-2 --holdout IMG_1203
+python pipeline.py auto D:\photos\batch3 --batch batch-3 --holdout IMG_1203
 ```
 
-1. **Archive**: originals copied read-only to `dataset/batches/batch-2/originals/`
+1. **Archive**: originals copied read-only to `dataset/batches/batch-3/originals/`
 2. **Auto-label**: the current model proposes impurities, OpenCV labels the salt
 3. **⏸ Your review**: a review page opens in your browser (`http://127.0.0.1:8765`, local only)
 4. **Labels → augment (50 + 50) → fine-tune → compare**, all automatic after you click *Finish & close*
 5. **Promote**: the new model goes live **only if it beats the current one**; otherwise the old one stays
 
 The command is **safe to stop and re-run**: progress is stored in
-`dataset/batches/batch-2/state.json` (`ingested → prelabeled → reviewed → augmented → trained`)
+`dataset/batches/batch-3/state.json` (`ingested → prelabeled → reviewed → augmented → trained`)
 and it continues from where it stopped. Review edits are saved on every change.
 
 ### The review page
@@ -51,7 +54,7 @@ If `impurities_manual.json` has a `_round` list, the page shows those photos fir
 (button *Showing: round 1* switches to all photos). A copy of the JSON as it was when
 the page was started is kept in `impurities_manual.json.bak`.
 
-Useful options: `--no-wait` (label now, review later: re-run `auto --batch batch-2`),
+Useful options: `--no-wait` (label now, review later: re-run `auto --batch batch-3`),
 `--no-promote` (never switch the live model automatically), `--augment 0`,
 `--epochs 25`, `--imgsz 1280` (matches the app's inference size, ~4× slower).
 
@@ -73,11 +76,11 @@ Useful options: `--no-wait` (label now, review later: re-run `auto --batch batch
 
 | # | Command | What it does |
 |---|---------|--------------|
-| 1 | `python pipeline.py ingest D:\photos\batch2 --batch batch-2 --holdout IMG_1203` | Archives the originals **read-only** in `dataset/batches/batch-2/originals/`, makes JPG working copies, registers the batch in `dataset/batches.json`. `--holdout` (optional, recommended: 1 photo per batch) adds a photo to the fixed validation set. |
-| 2 | `python pipeline.py prelabel --batch batch-2` | The **current model** proposes impurity boxes → `impurities_manual.json`; salt boxes come from the OpenCV rules. Writes YOLO labels + tagged previews. |
-| 3 | `python review_server.py --batch batch-2` | Opens the review page (above). Or edit `impurities_manual.json` by hand: delete wrong boxes, add missed pebbles/specks (`[x1, y1, x2, y2]` in pixels at 2016 px width). Optional keys `_uncertain` / `_no_paste` work like in batch 1. |
-| 4 | `python pipeline.py prelabel --batch batch-2 --from-json` | Regenerates labels from your corrected JSON. For `checked_only` batches, `split`, `finetune` and `compare` do this for the checked photos automatically. |
-| 5 | `python pipeline.py augment --batch batch-2 --count 50` | *(optional)* 50 pure-salt + 50 with-impurity images from this batch. |
+| 1 | `python pipeline.py ingest D:\photos\batch3 --batch batch-3 --holdout IMG_1203` | Archives the originals **read-only** in `dataset/batches/batch-3/originals/`, makes JPG working copies, registers the batch in `dataset/batches.json`. `--holdout` (optional, recommended: 1 photo per batch) adds a photo to the fixed validation set. |
+| 2 | `python pipeline.py prelabel --batch batch-3` | The **current model** proposes impurity boxes → `impurities_manual.json`; salt boxes come from the OpenCV rules. Writes YOLO labels + tagged previews. |
+| 3 | `python review_server.py --batch batch-3` | Opens the review page (above). Or edit `impurities_manual.json` by hand: delete wrong boxes, add missed pieces (`[x1, y1, x2, y2]` in pixels at 2016 px width). Optional keys `_uncertain` / `_no_paste` work like in batch 1. |
+| 4 | `python pipeline.py prelabel --batch batch-3 --from-json` | Regenerates labels from your corrected JSON. For `checked_only` batches, `split`, `finetune` and `compare` do this for the checked photos automatically. |
+| 5 | `python pipeline.py augment --batch batch-3 --count 50` | *(optional)* 50 pure-salt + 50 with-impurity images from this batch. |
 | 6 | `python pipeline.py finetune` | Merges **all** batches (old + new, so nothing is forgotten), fine-tunes from the live model (25 epochs, AdamW lr 0.0003, ~8 min on CPU), then **compares** live vs candidate on the validation photos at 1280 px. Never touches the live model. |
 | 7 | `python pipeline.py promote --run runs/finetune_YYYYMMDD_HHMMSS` | Only if step 6 printed **RECOMMEND PROMOTE**. The old model is archived in `models/versions/` first; ONNX is re-exported. |
 
